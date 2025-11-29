@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using StoreAPI.Models;
+using StoreAPI.Data;
 
 namespace StoreAPI.Controller
 {
@@ -9,10 +10,14 @@ public class ProductController : ControllerBase
 {
     private readonly Data.ApplicationDbContext _context;
 
-    public ProductController(Data.ApplicationDbContext context)
+    private readonly IWebHostEnvironment _env;
+
+    public ProductController(Data.ApplicationDbContext context, IWebHostEnvironment env)
     {
         _context = context;
+        _env = env;
     }
+    
     //ทดสอบการเชื่อมต่อฐานข้อมูล
     //get api/product/testconnectdb
     [HttpGet("testconnectdb")]
@@ -66,9 +71,26 @@ public class ProductController : ControllerBase
     }
   
    [HttpPost]
-    public ActionResult<product> CreateProduct(product product)
+    public async Task <ActionResult<product>> CreateProduct([FromForm]product product, IFormFile? imageFile)
     {
          _context.products.Add(product);
+
+            if (imageFile != null)
+            {
+                string fileName = Guid.NewGuid().ToString() + Path.GetExtension(imageFile.FileName);
+                string uplodedFolder = Path.Combine(_env.ContentRootPath, "uploads");
+                if (!Directory.Exists(uplodedFolder))
+                {
+                    Directory.CreateDirectory(uplodedFolder);
+                }
+
+                using (var fileStream = new FileStream(Path.Combine(uplodedFolder, fileName), FileMode.Create))
+                {
+                    await imageFile.CopyToAsync(fileStream);
+                }
+                product.product_picture = fileName;
+            }
+
          _context.SaveChanges();
     
          return Ok(product);
